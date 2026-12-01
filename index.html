@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team Minik Agent Performance</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --fg: #1b2430; --muted: #5d6877; --line: #dfe3e9;
+    --accent: #1f4e8c; --accent2: #c27a1a; --ok: #1a7f4b; --bad: #b3261e; --warn: #b7791f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12161c; --panel: #1b212a; --fg: #e8ecf1; --muted: #9aa5b4; --line: #2c3541;
+      --accent: #6aa3ea; --accent2: #e0a548; --ok: #4cc38a; --bad: #f08a82; --warn: #e0b35a; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12161c; --panel: #1b212a; --fg: #e8ecf1; --muted: #9aa5b4; --line: #2c3541;
+    --accent: #6aa3ea; --accent2: #e0a548; --ok: #4cc38a; --bad: #f08a82; --warn: #e0b35a; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-left, 0px)) 48px max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 24px; }
+  h1 { margin: 0; font: 600 28px/1.2 "Space Grotesk", Inter, system-ui, sans-serif; letter-spacing: -0.01em; }
+  h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+  .lead { margin: 8px 0 0; max-width: 70ch; }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px; }
+  .controls label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  select { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; min-width: 180px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .tile, .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+  .tile .lab { font-size: 12px; color: var(--muted); }
+  .tile .val { display: block; font: 600 28px/1.2 "Space Grotesk", Inter, sans-serif; font-variant-numeric: tabular-nums; }
+  .tile .sub { display: block; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .up { color: var(--ok) !important; } .down { color: var(--bad) !important; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  @media (min-width: 900px) { .grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+  .note { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-size: 12px; font-weight: 600; color: var(--muted); }
+  td.sorted { font-weight: 600; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid currentColor; }
+  .pill.met { color: var(--ok); } .pill.met::before { content: "✓ "; }
+  .pill.below { color: var(--bad); } .pill.below::before { content: "▼ "; }
+  .meter { display: inline-block; vertical-align: middle; width: 56px; height: 6px; margin-left: 8px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--ok); } .meter.below i { background: var(--warn); }
+  #bars { position: relative; min-height: 120px; }
+  .tip { position: absolute; pointer-events: none; padding: 4px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.2); font-size: 12px; white-space: nowrap; }
+  .meta { margin: 0; font-size: 12px; color: var(--muted); }
+  details p { margin: 4px 0; font-size: 12px; color: var(--muted); max-width: 75ch; }
+  summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Team Minik Agent Performance</h1>
+    <p class="lead" id="lead">Loading the latest week…</p>
+  </header>
+
+  <div class="controls">
+    <label>Week (Monday to Sunday)<select id="week" aria-label="Week"></select></label>
+    <label>Rank agents by
+      <select id="metric" aria-label="Rank agents by">
+        <option value="conversations">Conversations</option>
+        <option value="calls_total">Calls</option>
+        <option value="texts">Texts</option>
+        <option value="emails">Emails</option>
+        <option value="appts_set">Appointments set</option>
+        <option value="appointments">Appointments</option>
+        <option value="conv_rate">Conversation rate</option>
+      </select>
+    </label>
+  </div>
+
+  <section class="tiles" id="tiles" aria-label="Team totals for the selected week"></section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Agent leaderboard</h2>
+      <p class="note">Ranked by the metric chosen above, for the selected week.</p>
+      <div id="bars" role="img" aria-label="Bar chart ranking agents by the selected metric"></div>
+    </section>
+    <section class="card">
+      <h2>Agent scorecards</h2>
+      <p class="note">One row per agent. Counts come from Follow Up Boss reports.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Agent</th><th>Calls</th><th>Conv.</th><th>Conv. rate</th><th>Texts</th><th>Emails</th><th>Appts set</th><th>Appts</th><th>New leads</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Actual vs goal</h2>
+    <p class="note" id="goalnote"></p>
+    <div class="tiles" id="goaltiles"></div>
+    <div class="scroll" style="margin-top:12px"><table>
+      <thead><tr><th>Agent</th><th>Conversations</th><th>% of goal</th><th>Conversation goal</th><th>Appts set</th><th>Appt goal</th></tr></thead>
+      <tbody id="goalrows"></tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <h2>Team trend by week</h2>
+    <div id="trend"></div>
+  </section>
+
+  <p class="meta" id="meta"></p>
+  <details>
+    <summary>How the numbers are defined</summary>
+    <p>Calls are calls made plus calls received, as in the Follow Up Boss Agent Activity report. Conversations are as Follow Up Boss counts them in its Calls report.</p>
+    <p>Conversation rate is conversations divided by calls made. It is calculated on this page and is not a Follow Up Boss figure.</p>
+    <p>Change versus prior week compares with the week before the selected one, when that week is in the data. Goals apply to each agent for each Monday to Sunday week.</p>
+  </details>
+</div>
+
+<script>
+(function () {
+  var METRICS = { conversations: 'conversations', calls_total: 'calls', texts: 'texts', emails: 'emails', appts_set: 'appointments set', appointments: 'appointments', conv_rate: 'conversation rate' };
+  var TILES = [['calls_total', 'Calls', 'made plus received'], ['conversations', 'Conversations', 'per FUB Calls report'], ['conv_rate', 'Conversation rate', 'conversations ÷ calls made'],
+    ['texts', 'Texts', ''], ['emails', 'Emails', ''], ['appts_set', 'Appointments set', ''], ['appointments', 'Appointments', 'on the calendar']];
+  var DELTA = ['calls_total', 'conversations', 'texts', 'emails', 'appts_set', 'appointments'];
+  var fmtN = d3.format(','), fmtDay = d3.utcFormat('%b %-d'), parseDay = d3.utcParse('%Y-%m-%d');
+  var state = { week: null, metric: 'conversations' }, D = null, agentWeek = [], teamWeek = [];
+
+  function pct(v) { return v == null ? '—' : v.toFixed(1) + '%'; }
+  function fv(k, v) { return v == null ? '—' : (k === 'conv_rate' ? pct(v) : fmtN(v)); }
+  function short(n) { var p = n.split(' '); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : n; }
+  function label(w, e) { var a = parseDay(w), b = parseDay(e); return a && b ? fmtDay(a) + ' to ' + fmtDay(b) : w; }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function compute(d) {
+    var g = d.goals;
+    agentWeek = d.weekly.map(function (r) {
+      var o = Object.assign({}, r);
+      o.conv_rate = r.calls_made ? Math.round(r.conversations / r.calls_made * 1000) / 10 : null;
+      o.conv_pct = Math.round(r.conversations / g.conversations * 100);
+      o.conv_status = r.conversations >= g.conversations ? 'Met' : 'Below';
+      o.set_status = r.appts_set >= g.appts_set ? 'Met' : 'Below';
+      return o;
+    });
+    var by = {};
+    agentWeek.forEach(function (r) { (by[r.week_start] = by[r.week_start] || []).push(r); });
+    var keys = ['new_leads', 'calls_total', 'calls_made', 'conversations', 'emails', 'texts', 'appts_set', 'appointments'];
+    teamWeek = Object.keys(by).sort().map(function (w) {
+      var rs = by[w], o = { week_start: w, week_end: rs[0].week_end, agents: rs.length, pulled_on: rs[0].pulled_on };
+      keys.forEach(function (k) { o[k] = d3.sum(rs, function (r) { return r[k]; }); });
+      o.conv_rate = o.calls_made ? Math.round(o.conversations / o.calls_made * 1000) / 10 : null;
+      o.met_conv = rs.filter(function (r) { return r.conv_status === 'Met'; }).length;
+      o.met_set = rs.filter(function (r) { return r.set_status === 'Met'; }).length;
+      return o;
+    });
+    teamWeek.forEach(function (o, i) {
+      DELTA.forEach(function (k) { var p = i > 0 ? teamWeek[i - 1][k] : null; o['d_' + k] = p ? Math.round((o[k] - p) / p * 1000) / 10 : null; });
+    });
+  }
+  function team() { return teamWeek.find(function (r) { return r.week_start === state.week; }); }
+  function ranked() {
+    var m = state.metric;
+    return agentWeek.filter(function (r) { return r.week_start === state.week; }).sort(function (a, b) {
+      return d3.descending(a[m] == null ? -1 : a[m], b[m] == null ? -1 : b[m]) || d3.ascending(a.agent, b.agent);
+    });
+  }
+
+  function lead() {
+    var t = team(), r = ranked();
+    document.getElementById('lead').textContent = 'Week of ' + label(t.week_start, t.week_end) + ': the team made ' + fmtN(t.calls_total) + ' calls, held ' + fmtN(t.conversations) +
+      ' conversations and set ' + fmtN(t.appts_set) + ' appointments. ' + r[0].agent + ' led on ' + METRICS[state.metric] + '.';
+  }
+  function tiles() {
+    var t = team(), box = document.getElementById('tiles'); box.replaceChildren();
+    TILES.forEach(function (x) {
+      var k = x[0], tile = el('div', 'tile'), d = el('span', 'sub'), dv = t['d_' + k];
+      tile.append(el('span', 'lab', x[1]), el('b', 'val', fv(k, t[k])));
+      if (k === 'conv_rate') d.textContent = x[2];
+      else if (dv == null) d.textContent = 'No prior week yet';
+      else { d.className += dv >= 0 ? ' up' : ' down'; d.textContent = (dv >= 0 ? '▲ ' : '▼ ') + Math.abs(dv).toFixed(1) + '% vs prior week'; }
+      tile.append(d);
+      if (k !== 'conv_rate' && x[2]) tile.append(el('span', 'sub', x[2]));
+      box.append(tile);
+    });
+  }
+  function rows() {
+    var tb = document.getElementById('rows'); tb.replaceChildren();
+    ranked().forEach(function (r) {
+      var tr = el('tr');
+      ['agent', 'calls_total', 'conversations', 'conv_rate', 'texts', 'emails', 'appts_set', 'appointments', 'new_leads'].forEach(function (k, i) {
+        var td = el('td', k === state.metric ? 'sorted' : '', i === 0 ? r.agent : fv(k, r[k])); tr.append(td);
+      });
+      tb.append(tr);
+    });
+  }
+  function bars() {
+    var box = document.getElementById('bars'), rs = ranked(), m = state.metric;
+    var W = Math.max(240, box.clientWidth || 320), rowH = 26, M = { t: 4, r: 56, b: 4, l: 92 }, H = rs.length * rowH + M.t + M.b;
+    var x = d3.scaleLinear([0, d3.max(rs, function (d) { return d[m] || 0; }) || 1], [0, W - M.l - M.r]);
+    var svg = d3.create('svg').attr('width', W).attr('height', H).attr('viewBox', [0, 0, W, H]);
+    var row = svg.selectAll('g').data(rs).join('g').attr('transform', function (d, i) { return 'translate(0,' + (M.t + i * rowH) + ')'; });
+    row.append('text').attr('x', M.l - 8).attr('y', rowH / 2).attr('text-anchor', 'end').attr('dominant-baseline', 'middle').style('fill', 'var(--muted)').style('font-size', '12px').text(function (d) { return short(d.agent); });
+    row.append('rect').attr('x', M.l).attr('y', 4).attr('height', rowH - 8).attr('rx', 3).attr('width', function (d) { return Math.max(d[m] ? 2 : 0, x(d[m] || 0)); }).style('fill', 'var(--accent)');
+    row.append('text').attr('x', function (d) { return M.l + Math.max(d[m] ? 2 : 0, x(d[m] || 0)) + 6; }).attr('y', rowH / 2).attr('dominant-baseline', 'middle').style('fill', 'var(--fg)').style('font-size', '12px').text(function (d) { return fv(m, d[m]); });
+    box.replaceChildren(svg.node());
+    var tip = el('div', 'tip'); tip.hidden = true; box.append(tip);
+    row.on('mouseenter', function (ev, d) { tip.hidden = false; tip.textContent = d.agent + ': ' + fv(m, d[m]) + ' ' + METRICS[m]; })
+      .on('mousemove', function (ev) { var b = box.getBoundingClientRect(); tip.style.left = Math.min(Math.max(0, ev.clientX - b.left + 12), Math.max(0, b.width - tip.offsetWidth)) + 'px'; tip.style.top = (ev.clientY - b.top + 12) + 'px'; })
+      .on('mouseleave', function () { tip.hidden = true; });
+  }
+  function goals() {
+    var t = team(), g = D.goals;
+    document.getElementById('goalnote').textContent = 'Goals are per agent for each Monday to Sunday week: ' + g.conversations + ' conversations and ' + g.appts_set + ' appointments set.';
+    var gt = document.getElementById('goaltiles'); gt.replaceChildren();
+    [['Conversations', g.conversations, t.met_conv], ['Appointments set', g.appts_set, t.met_set]].forEach(function (x) {
+      var tile = el('div', 'tile'); tile.append(el('span', 'lab', x[0] + ': goal ' + x[1] + ' per agent'), el('b', 'val', fmtN(x[2])), el('span', 'sub', 'of ' + t.agents + ' agents met goal')); gt.append(tile);
+    });
+    var tb = document.getElementById('goalrows'); tb.replaceChildren();
+    var rs = agentWeek.filter(function (r) { return r.week_start === state.week; }).sort(function (a, b) {
+      return d3.descending(a.conversations, b.conversations) || d3.ascending(a.agent, b.agent);
+    });
+    rs.forEach(function (r) {
+      var tr = el('tr');
+      var pill = function (s) { var td = el('td'); td.append(el('span', 'pill ' + (s === 'Met' ? 'met' : 'below'), s)); return td; };
+      var c3 = el('td', '', r.conv_pct + '%'), mt = el('span', 'meter ' + (r.conv_pct >= 100 ? '' : 'below')), i = el('i'); i.style.width = Math.min(100, r.conv_pct) + '%'; mt.append(i); c3.append(mt);
+      tr.append(el('td', '', r.agent), el('td', '', fmtN(r.conversations)), c3, pill(r.conv_status), el('td', '', fmtN(r.appts_set)), pill(r.set_status));
+      tb.append(tr);
+    });
+  }
+  function trend() {
+    var box = document.getElementById('trend'), rs = teamWeek; box.replaceChildren();
+    if (rs.length < 2) { box.append(el('p', 'note', 'The trend line appears once a second week is added.')); return; }
+    var W = Math.max(280, box.clientWidth || 320), H = 220, M = { t: 12, r: 16, b: 28, l: 44 };
+    var xs = d3.scalePoint(rs.map(function (r) { return r.week_start; }), [M.l, W - M.r]).padding(0.3);
+    var y = d3.scaleLinear([0, d3.max(rs, function (r) { return Math.max(r.calls_total, r.conversations); })], [H - M.b, M.t]).nice();
+    var svg = d3.create('svg').attr('width', W).attr('height', H).attr('viewBox', [0, 0, W, H]);
+    svg.append('g').attr('transform', 'translate(0,' + (H - M.b) + ')').call(d3.axisBottom(xs).tickFormat(function (w) { return fmtDay(parseDay(w)); }).tickSizeOuter(0)).selectAll('text').style('fill', 'var(--muted)');
+    svg.append('g').attr('transform', 'translate(' + M.l + ',0)').call(d3.axisLeft(y).ticks(5).tickSizeInner(-(W - M.l - M.r)).tickSizeOuter(0))
+      .call(function (a) { a.selectAll('.tick line').style('stroke', 'var(--line)'); a.select('.domain').remove(); }).selectAll('text').style('fill', 'var(--muted)');
+    [['calls_total', 'Calls', 'var(--accent)'], ['conversations', 'Conversations', 'var(--accent2)']].forEach(function (s) {
+      var line = d3.line().x(function (r) { return xs(r.week_start); }).y(function (r) { return y(r[s[0]]); });
+      svg.append('path').attr('d', line(rs)).style('fill', 'none').style('stroke', s[2]).style('stroke-width', 2);
+      svg.selectAll('.p' + s[0]).data(rs).join('circle').attr('cx', function (r) { return xs(r.week_start); }).attr('cy', function (r) { return y(r[s[0]]); }).attr('r', 3.5).style('fill', s[2]);
+      var last = rs[rs.length - 1];
+      svg.append('text').attr('x', xs(last.week_start)).attr('y', y(last[s[0]]) - 8).attr('text-anchor', 'end').style('fill', 'var(--fg)').style('font-size', '12px').text(s[1] + ' ' + fmtN(last[s[0]]));
+    });
+    box.append(svg.node());
+  }
+  function meta() {
+    var t = team();
+    document.getElementById('meta').textContent = 'Source: Follow Up Boss Reporting (Team Minik Realtors, all leads, Monday to Sunday). Last pulled ' + t.pulled_on + '. ' + t.agents + ' agents in the selected week.';
+  }
+  function draw() { lead(); tiles(); rows(); bars(); goals(); trend(); meta(); }
+
+  fetch('data.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
+    D = d; compute(d);
+    var ws = document.getElementById('week');
+    teamWeek.slice().reverse().forEach(function (t) { ws.append(new Option(label(t.week_start, t.week_end), t.week_start)); });
+    state.week = teamWeek[teamWeek.length - 1].week_start; ws.value = state.week;
+    ws.addEventListener('change', function () { state.week = ws.value; draw(); });
+    document.getElementById('metric').addEventListener('change', function (e) { state.metric = e.target.value; draw(); });
+    window.addEventListener('resize', function () { bars(); trend(); });
+    draw();
+  }).catch(function () { document.getElementById('lead').textContent = 'The data could not be loaded. Refresh the page, or try again in a few minutes.'; });
+})();
+</script>
+</body>
+</html>
