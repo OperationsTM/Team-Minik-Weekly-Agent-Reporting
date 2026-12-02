@@ -70,7 +70,7 @@
     <label>Rank agents by
       <select id="metric" aria-label="Rank agents by">
         <option value="conversations">Conversations</option>
-        <option value="calls_total">Calls</option>
+        <option value="calls_made">Calls</option>
         <option value="texts">Texts</option>
         <option value="emails">Emails</option>
         <option value="appts_set">Appointments set</option>
@@ -116,7 +116,7 @@
   <p class="meta" id="meta"></p>
   <details>
     <summary>How the numbers are defined</summary>
-    <p>Calls are calls made plus calls received, as in the Follow Up Boss Agent Activity report. Conversations are as Follow Up Boss counts them in its Calls report.</p>
+    <p>Calls are Calls Made, as in the Follow Up Boss Calls report. Conversations are as Follow Up Boss counts them in its Calls report.</p>
     <p>Conversation rate is conversations divided by calls made. It is calculated on this page and is not a Follow Up Boss figure.</p>
     <p>Change versus prior week compares with the week before the selected one, when that week is in the data. Goals apply to each agent for each Monday to Sunday week.</p>
   </details>
@@ -124,10 +124,10 @@
 
 <script>
 (function () {
-  var METRICS = { conversations: 'conversations', calls_total: 'calls', texts: 'texts', emails: 'emails', appts_set: 'appointments set', appointments: 'appointments', conv_rate: 'conversation rate' };
-  var TILES = [['calls_total', 'Calls', 'made plus received'], ['conversations', 'Conversations', 'per FUB Calls report'], ['conv_rate', 'Conversation rate', 'conversations ÷ calls made'],
+  var METRICS = { conversations: 'conversations', calls_made: 'calls', texts: 'texts', emails: 'emails', appts_set: 'appointments set', appointments: 'appointments', conv_rate: 'conversation rate' };
+  var TILES = [['calls_made', 'Calls', 'FUB Calls report'], ['conversations', 'Conversations', 'per FUB Calls report'], ['conv_rate', 'Conversation rate', 'conversations ÷ calls made'],
     ['texts', 'Texts', ''], ['emails', 'Emails', ''], ['appts_set', 'Appointments set', ''], ['appointments', 'Appointments', 'on the calendar']];
-  var DELTA = ['calls_total', 'conversations', 'texts', 'emails', 'appts_set', 'appointments'];
+  var DELTA = ['calls_made', 'conversations', 'texts', 'emails', 'appts_set', 'appointments'];
   var fmtN = d3.format(','), fmtDay = d3.utcFormat('%b %-d'), parseDay = d3.utcParse('%Y-%m-%d');
   var state = { week: null, metric: 'conversations' }, D = null, agentWeek = [], teamWeek = [];
 
@@ -149,7 +149,7 @@
     });
     var by = {};
     agentWeek.forEach(function (r) { (by[r.week_start] = by[r.week_start] || []).push(r); });
-    var keys = ['new_leads', 'calls_total', 'calls_made', 'conversations', 'emails', 'texts', 'appts_set', 'appointments'];
+    var keys = ['new_leads', 'calls_made', 'calls_made', 'conversations', 'emails', 'texts', 'appts_set', 'appointments'];
     teamWeek = Object.keys(by).sort().map(function (w) {
       var rs = by[w], o = { week_start: w, week_end: rs[0].week_end, agents: rs.length, pulled_on: rs[0].pulled_on };
       keys.forEach(function (k) { o[k] = d3.sum(rs, function (r) { return r[k]; }); });
@@ -172,7 +172,7 @@
 
   function lead() {
     var t = team(), r = ranked();
-    document.getElementById('lead').textContent = 'Week of ' + label(t.week_start, t.week_end) + ': the team made ' + fmtN(t.calls_total) + ' calls, held ' + fmtN(t.conversations) +
+    document.getElementById('lead').textContent = 'Week of ' + label(t.week_start, t.week_end) + ': the team made ' + fmtN(t.calls_made) + ' calls, held ' + fmtN(t.conversations) +
       ' conversations and set ' + fmtN(t.appts_set) + ' appointments. ' + r[0].agent + ' led on ' + METRICS[state.metric] + '.';
   }
   function tiles() {
@@ -192,7 +192,7 @@
     var tb = document.getElementById('rows'); tb.replaceChildren();
     ranked().forEach(function (r) {
       var tr = el('tr');
-      ['agent', 'calls_total', 'conversations', 'conv_rate', 'texts', 'emails', 'appts_set', 'appointments', 'new_leads'].forEach(function (k, i) {
+      ['agent', 'calls_made', 'conversations', 'conv_rate', 'texts', 'emails', 'appts_set', 'appointments', 'new_leads'].forEach(function (k, i) {
         var td = el('td', k === state.metric ? 'sorted' : '', i === 0 ? r.agent : fv(k, r[k])); tr.append(td);
       });
       tb.append(tr);
@@ -237,12 +237,12 @@
     if (rs.length < 2) { box.append(el('p', 'note', 'The trend line appears once a second week is added.')); return; }
     var W = Math.max(280, box.clientWidth || 320), H = 220, M = { t: 12, r: 16, b: 28, l: 44 };
     var xs = d3.scalePoint(rs.map(function (r) { return r.week_start; }), [M.l, W - M.r]).padding(0.3);
-    var y = d3.scaleLinear([0, d3.max(rs, function (r) { return Math.max(r.calls_total, r.conversations); })], [H - M.b, M.t]).nice();
+    var y = d3.scaleLinear([0, d3.max(rs, function (r) { return Math.max(r.calls_made, r.conversations); })], [H - M.b, M.t]).nice();
     var svg = d3.create('svg').attr('width', W).attr('height', H).attr('viewBox', [0, 0, W, H]);
     svg.append('g').attr('transform', 'translate(0,' + (H - M.b) + ')').call(d3.axisBottom(xs).tickFormat(function (w) { return fmtDay(parseDay(w)); }).tickSizeOuter(0)).selectAll('text').style('fill', 'var(--muted)');
     svg.append('g').attr('transform', 'translate(' + M.l + ',0)').call(d3.axisLeft(y).ticks(5).tickSizeInner(-(W - M.l - M.r)).tickSizeOuter(0))
       .call(function (a) { a.selectAll('.tick line').style('stroke', 'var(--line)'); a.select('.domain').remove(); }).selectAll('text').style('fill', 'var(--muted)');
-    [['calls_total', 'Calls', 'var(--accent)'], ['conversations', 'Conversations', 'var(--accent2)']].forEach(function (s) {
+    [['calls_made', 'Calls', 'var(--accent)'], ['conversations', 'Conversations', 'var(--accent2)']].forEach(function (s) {
       var line = d3.line().x(function (r) { return xs(r.week_start); }).y(function (r) { return y(r[s[0]]); });
       svg.append('path').attr('d', line(rs)).style('fill', 'none').style('stroke', s[2]).style('stroke-width', 2);
       svg.selectAll('.p' + s[0]).data(rs).join('circle').attr('cx', function (r) { return xs(r.week_start); }).attr('cy', function (r) { return y(r[s[0]]); }).attr('r', 3.5).style('fill', s[2]);
