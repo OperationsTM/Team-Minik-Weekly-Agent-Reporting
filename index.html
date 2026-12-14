@@ -188,7 +188,7 @@
     var keys = ['new_leads', 'calls_made', 'calls_made', 'conversations', 'emails', 'texts', 'appts_set', 'appointments'];
     teamWeek = Object.keys(by).sort().map(function (w) {
       var rs = by[w], o = { week_start: w, week_end: rs[0].week_end, agents: rs.length, pulled_on: rs[0].pulled_on };
-      keys.forEach(function (k) { o[k] = d3.sum(rs, function (r) { return r[k]; }); });
+      keys.forEach(function (k) { o[k] = rs.every(function (r) { return r[k] == null; }) ? null : d3.sum(rs, function (r) { return r[k]; }); });
       o.met_conv = rs.filter(function (r) { return r.conv_status === 'Met'; }).length;
       o.met_set = rs.filter(function (r) { return r.set_status === 'Met'; }).length;
       return o;
@@ -198,7 +198,7 @@
       if (o) { Object.keys(t).forEach(function (k) { if (typeof t[k] === 'number') o[k] = t[k]; }); o.scope = t.scope; }
     });
     teamWeek.forEach(function (o, i) {
-      DELTA.forEach(function (k) { var p = i > 0 ? teamWeek[i - 1][k] : null; o['d_' + k] = p ? Math.round((o[k] - p) / p * 1000) / 10 : null; });
+      DELTA.forEach(function (k) { var p = i > 0 ? teamWeek[i - 1][k] : null; o['d_' + k] = (p && o[k] != null) ? Math.round((o[k] - p) / p * 1000) / 10 : null; });
     });
   }
   function team() { return teamWeek.find(function (r) { return r.week_start === state.week; }); }
@@ -220,7 +220,7 @@
       var k = x[0], tile = el('div', 'tile'), d = el('span', 'sub'), dv = t['d_' + k];
       var vb = el('b', 'val'); vb.append(link(fv(k, t[k]), fubUrl(k, t, false), 'Open in Follow Up Boss (Everyone). Check the date range shown at the top of the report.'));
       tile.append(el('span', 'lab', x[1]), vb);
-      if (dv == null) d.textContent = 'No prior week yet';
+      if (dv == null) d.textContent = t[k] == null ? 'Not tracked this week' : 'No prior week yet';
       else { d.className += dv >= 0 ? ' up' : ' down'; d.textContent = (dv >= 0 ? '▲ ' : '▼ ') + Math.abs(dv).toFixed(1) + '% vs prior week'; }
       tile.append(d);
       if (x[2]) tile.append(el('span', 'sub', x[2]));
