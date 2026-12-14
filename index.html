@@ -232,7 +232,7 @@
     ranked().forEach(function (r) {
       var tr = el('tr');
       ['agent', 'calls_made', 'conversations', 'texts', 'emails', 'appts_set', 'appointments', 'team_minik_leads', 'agent_sphere_leads', 'new_leads'].forEach(function (k, i) {
-        var td = el('td', k === state.metric ? 'sorted' : ''); if (k === 'team_minik_leads' || k === 'agent_sphere_leads') { var L = D.leads, o = L && L.snapshot_week_start === state.week ? L.rows.filter(function (x) { return x.agent === r.agent; })[0] : null; td.textContent = o ? fmtN(o[k]) : '–'; } else if (i === 0) td.textContent = r.agent; else td.append(link(fv(k, r[k]), fubUrl(k, r, true), 'Open in Follow Up Boss (Team Minik Realtors). Find ' + r.agent + ' in the table and click the people count.')); tr.append(td);
+        var td = el('td', k === state.metric ? 'sorted' : ''); if (k === 'team_minik_leads' || k === 'agent_sphere_leads') { var L = D.leads, o = L && L.snapshot_week_start === state.week ? L.rows.filter(function (x) { return x.agent === r.agent; })[0] : null; if (o) { var isS = k === 'agent_sphere_leads'; td.append(link(fmtN(o[k]), 'https://teamminik.followupboss.com/2/people', 'Open Follow Up Boss People. Pick ' + r.agent + ' in the agent dropdown' + (isS ? ', then filter Source = Agent Sphere.' : ' (all assigned leads except source Agent Sphere).'))); } else td.textContent = '–'; } else if (i === 0) td.textContent = r.agent; else td.append(link(fv(k, r[k]), fubUrl(k, r, true), 'Open in Follow Up Boss (Team Minik Realtors). Find ' + r.agent + ' in the table and click the people count.')); tr.append(td);
       });
       tb.append(tr);
     });
