@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02",
+ "generated": "2026-12-15",
  "weekly": [
   {
    "week_start": "2026-11-16",
@@ -467,5 +467,137 @@
  "goals": {
   "conversations": 25,
   "appts_set": 2
+ },
+ "team": [
+  {
+   "week_start": "2026-11-16",
+   "week_end": "2026-11-22",
+   "scope": "Everyone",
+   "calls_made": 714,
+   "connected": 186,
+   "conversations": 137,
+   "received": 158,
+   "missed": 41,
+   "texts": 791,
+   "emails": 793,
+   "new_leads": 38,
+   "notes": 278,
+   "tasks_completed": 99,
+   "appts_set": 17,
+   "appointments": 12,
+   "pulled_on": "2026-12-15"
+  },
+  {
+   "week_start": "2026-11-23",
+   "week_end": "2026-11-29",
+   "scope": "Everyone",
+   "calls_made": 391,
+   "connected": 92,
+   "conversations": 65,
+   "received": 84,
+   "missed": 24,
+   "texts": 366,
+   "emails": 336,
+   "new_leads": 44,
+   "notes": 165,
+   "tasks_completed": 37,
+   "appts_set": 7,
+   "appointments": 7,
+   "pulled_on": "2026-12-15"
+  }
+ ],
+ "benchmark": {
+  "basis": "year_to_date",
+  "asof": "2026-12-15",
+  "period": "Jan 1 - Dec 15, 2026",
+  "signed_units": 59,
+  "signed_note": "Current FUB Deals, Team Minik Realtors: Sellers Pre-Listing/Coming Soon 8, Active 31, Pending 5; Buyers Buyer Contract Signed 8, Pending 7",
+  "metrics": [
+   {
+    "key": "calls_made",
+    "label": "Calls Made",
+    "ytd": 27660,
+    "low": 13691,
+    "high": 56458,
+    "chart": "Total Outreach"
+   },
+   {
+    "key": "conversations",
+    "label": "Conversations",
+    "ytd": 3753,
+    "low": 1800,
+    "high": 6100,
+    "chart": "Total Convs"
+   },
+   {
+    "key": "appts_set",
+    "label": "Appointments set",
+    "ytd": 645,
+    "low": 31,
+    "high": 45,
+    "chart": "Appts Needed"
+   }
+  ]
+ },
+ "leads": {
+  "snapshot_week_start": "2026-11-23",
+  "pulled_on": "2026-12-15",
+  "rows": [
+   {
+    "agent": "April Osorio",
+    "team_minik_leads": 340,
+    "agent_sphere_leads": 226
+   },
+   {
+    "agent": "Desiree Bailon",
+    "team_minik_leads": 37,
+    "agent_sphere_leads": 21
+   },
+   {
+    "agent": "Greg Mendoza",
+    "team_minik_leads": 148,
+    "agent_sphere_leads": 49
+   },
+   {
+    "agent": "Jennifer Watson",
+    "team_minik_leads": 182,
+    "agent_sphere_leads": 32
+   },
+   {
+    "agent": "Kathleen Miller",
+    "team_minik_leads": 10,
+    "agent_sphere_leads": 28
+   },
+   {
+    "agent": "Kim Amick",
+    "team_minik_leads": 148,
+    "agent_sphere_leads": 53
+   },
+   {
+    "agent": "Lou Bautista",
+    "team_minik_leads": 27,
+    "agent_sphere_leads": 220
+   },
+   {
+    "agent": "Nicholas Olejniczak",
+    "team_minik_leads": 46,
+    "agent_sphere_leads": 3
+   },
+   {
+    "agent": "Nick Garcia",
+    "team_minik_leads": 63,
+    "agent_sphere_leads": 21
+   },
+   {
+    "agent": "Severo De Los Reyes",
+    "team_minik_leads": 220,
+    "agent_sphere_leads": 24
+   },
+   {
+    "agent": "Zander Minik",
+    "team_minik_leads": 233,
+    "agent_sphere_leads": 14
+   }
+  ]
  }
 }

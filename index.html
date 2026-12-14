@@ -37,6 +37,11 @@
   .up { color: var(--ok) !important; } .down { color: var(--bad) !important; }
   .grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
   @media (min-width: 900px) { .grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+  .bm { margin: 18px 0 6px; } .bm h2 { margin: 0 0 4px; font-size: 16px; }
+  .bar { position: relative; height: 10px; background: var(--line); border-radius: 5px; margin: 8px 0 4px; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--accent); }
+  .bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--fg); }
+  .st { font-weight: 600; } .st.low { color: var(--bad); } .st.hit { color: var(--ok); } .st.above { color: var(--ok); }
   .note { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
   .scroll { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
@@ -44,6 +49,9 @@
   th:first-child, td:first-child { text-align: left; }
   th { font-size: 12px; font-weight: 600; color: var(--muted); }
   td.sorted { font-weight: 600; }
+  a.fub { color: inherit; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+  a.fub:hover { color: var(--accent); text-decoration: underline; }
+  svg a.fub text { text-decoration: underline; cursor: pointer; }
   .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid currentColor; }
   .pill.met { color: var(--ok); } .pill.met::before { content: "✓ "; }
   .pill.below { color: var(--bad); } .pill.below::before { content: "▼ "; }
@@ -75,12 +83,14 @@
         <option value="emails">Emails</option>
         <option value="appts_set">Appointments set</option>
         <option value="appointments">Appointments</option>
-        <option value="conv_rate">Conversation rate</option>
       </select>
     </label>
   </div>
 
+  <p class="note">Top tiles show the exact Follow Up Boss totals for everyone (all users). Scorecards, the leaderboard and goals show the 11 active Realtors only, so they will not add up to the tiles.</p>
   <section class="tiles" id="tiles" aria-label="Team totals for the selected week"></section>
+
+  <section class="bm" id="bm" aria-label="Year-to-date versus benchmark"></section>
 
   <div class="grid">
     <section class="card">
@@ -90,9 +100,9 @@
     </section>
     <section class="card">
       <h2>Agent scorecards</h2>
-      <p class="note">One row per agent. Counts come from Follow Up Boss reports.</p>
+      <p class="note">One row per agent. Counts come from Follow Up Boss reports. Team Minik leads (all assigned leads except source Agent Sphere) and Agent Sphere leads are a snapshot of leads assigned today, shown on the latest week only; a new snapshot is added each Monday.</p>
       <div class="scroll"><table>
-        <thead><tr><th>Agent</th><th>Calls</th><th>Conv.</th><th>Conv. rate</th><th>Texts</th><th>Emails</th><th>Appts set</th><th>Appts</th><th>New leads</th></tr></thead>
+        <thead><tr><th>Agent</th><th>Calls</th><th>Conv.</th><th>Texts</th><th>Emails</th><th>Appts set</th><th>Appts</th><th>Team Minik leads</th><th>Agent Sphere leads</th><th>New leads</th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
     </section>
@@ -117,20 +127,33 @@
   <details>
     <summary>How the numbers are defined</summary>
     <p>Calls are Calls Made, as in the Follow Up Boss Calls report. Conversations are as Follow Up Boss counts them in its Calls report.</p>
-    <p>Conversation rate is conversations divided by calls made. It is calculated on this page and is not a Follow Up Boss figure.</p>
+    <p>Click any number to open the matching Follow Up Boss report (Calls, Agent Activity, Leaderboard or Appointments). Follow Up Boss remembers the last date range and filters used in your browser, so check the dates shown at the top of the report. For an agent, find the name in the table and click the people count to see the contacts.</p>
     <p>Change versus prior week compares with the week before the selected one, when that week is in the data. Goals apply to each agent for each Monday to Sunday week.</p>
   </details>
 </div>
 
 <script>
 (function () {
-  var METRICS = { conversations: 'conversations', calls_made: 'calls', texts: 'texts', emails: 'emails', appts_set: 'appointments set', appointments: 'appointments', conv_rate: 'conversation rate' };
-  var TILES = [['calls_made', 'Calls', 'FUB Calls report'], ['conversations', 'Conversations', 'per FUB Calls report'], ['conv_rate', 'Conversation rate', 'conversations ÷ calls made'],
-    ['texts', 'Texts', ''], ['emails', 'Emails', ''], ['appts_set', 'Appointments set', ''], ['appointments', 'Appointments', 'on the calendar']];
-  var DELTA = ['calls_made', 'conversations', 'texts', 'emails', 'appts_set', 'appointments'];
+  var METRICS = { conversations: 'conversations', calls_made: 'calls', texts: 'texts', emails: 'emails', appts_set: 'appointments set', appointments: 'appointments' };
+  var TILES = [['calls_made', 'Calls Made', ''], ['connected', 'Connected', ''], ['conversations', 'Conversations', ''],
+    ['texts', 'Texts', ''], ['emails', 'Emails', ''], ['appts_set', 'Appointments set', ''], ['appointments', 'Appointments', 'Buyer, Listing, Lender']];
+  var DELTA = ['calls_made', 'connected', 'conversations', 'texts', 'emails', 'appts_set', 'appointments'];
   var fmtN = d3.format(','), fmtDay = d3.utcFormat('%b %-d'), parseDay = d3.utcParse('%Y-%m-%d');
   var state = { week: null, metric: 'conversations' }, D = null, agentWeek = [], teamWeek = [];
 
+  var FUB = 'https://teamminik.followupboss.com/2/reporting/';
+  var REPORT = { calls_made: 'calls', connected: 'calls', conversations: 'calls', texts: 'agent-activity', emails: 'agent-activity', new_leads: 'agent-activity', appts_set: 'leaderboard', appointments: 'appointments' };
+  function fubUrl(k, week, realtors) {
+    var r = REPORT[k]; if (!r) return null;
+    var u = FUB + r + '?timeFrame=custom&startDate=' + week.week_start + '&endDate=' + week.week_end;
+    if (realtors) u += '&teamId=2';
+    if (r === 'agent-activity') u += '&includeLeads=All%20leads';
+    return u;
+  }
+  function link(text, url, hint) {
+    if (!url) return document.createTextNode(text);
+    var a = el('a', 'fub', text); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.title = hint || 'Open this report in Follow Up Boss'; return a;
+  }
   function pct(v) { return v == null ? '—' : v.toFixed(1) + '%'; }
   function fv(k, v) { return v == null ? '—' : (k === 'conv_rate' ? pct(v) : fmtN(v)); }
   function short(n) { var p = n.split(' '); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : n; }
@@ -141,7 +164,6 @@
     var g = d.goals;
     agentWeek = d.weekly.map(function (r) {
       var o = Object.assign({}, r);
-      o.conv_rate = r.calls_made ? Math.round(r.conversations / r.calls_made * 1000) / 10 : null;
       o.conv_pct = Math.round(r.conversations / g.conversations * 100);
       o.conv_status = r.conversations >= g.conversations ? 'Met' : 'Below';
       o.set_status = r.appts_set >= g.appts_set ? 'Met' : 'Below';
@@ -153,10 +175,13 @@
     teamWeek = Object.keys(by).sort().map(function (w) {
       var rs = by[w], o = { week_start: w, week_end: rs[0].week_end, agents: rs.length, pulled_on: rs[0].pulled_on };
       keys.forEach(function (k) { o[k] = d3.sum(rs, function (r) { return r[k]; }); });
-      o.conv_rate = o.calls_made ? Math.round(o.conversations / o.calls_made * 1000) / 10 : null;
       o.met_conv = rs.filter(function (r) { return r.conv_status === 'Met'; }).length;
       o.met_set = rs.filter(function (r) { return r.set_status === 'Met'; }).length;
       return o;
+    });
+    (d.team || []).forEach(function (t) {
+      var o = teamWeek.find(function (r) { return r.week_start === t.week_start; });
+      if (o) { Object.keys(t).forEach(function (k) { if (typeof t[k] === 'number') o[k] = t[k]; }); o.scope = t.scope; }
     });
     teamWeek.forEach(function (o, i) {
       DELTA.forEach(function (k) { var p = i > 0 ? teamWeek[i - 1][k] : null; o['d_' + k] = p ? Math.round((o[k] - p) / p * 1000) / 10 : null; });
@@ -179,12 +204,12 @@
     var t = team(), box = document.getElementById('tiles'); box.replaceChildren();
     TILES.forEach(function (x) {
       var k = x[0], tile = el('div', 'tile'), d = el('span', 'sub'), dv = t['d_' + k];
-      tile.append(el('span', 'lab', x[1]), el('b', 'val', fv(k, t[k])));
-      if (k === 'conv_rate') d.textContent = x[2];
-      else if (dv == null) d.textContent = 'No prior week yet';
+      var vb = el('b', 'val'); vb.append(link(fv(k, t[k]), fubUrl(k, t, false), 'Open in Follow Up Boss (Everyone). Check the date range shown at the top of the report.'));
+      tile.append(el('span', 'lab', x[1]), vb);
+      if (dv == null) d.textContent = 'No prior week yet';
       else { d.className += dv >= 0 ? ' up' : ' down'; d.textContent = (dv >= 0 ? '▲ ' : '▼ ') + Math.abs(dv).toFixed(1) + '% vs prior week'; }
       tile.append(d);
-      if (k !== 'conv_rate' && x[2]) tile.append(el('span', 'sub', x[2]));
+      if (x[2]) tile.append(el('span', 'sub', x[2]));
       box.append(tile);
     });
   }
@@ -192,8 +217,8 @@
     var tb = document.getElementById('rows'); tb.replaceChildren();
     ranked().forEach(function (r) {
       var tr = el('tr');
-      ['agent', 'calls_made', 'conversations', 'conv_rate', 'texts', 'emails', 'appts_set', 'appointments', 'new_leads'].forEach(function (k, i) {
-        var td = el('td', k === state.metric ? 'sorted' : '', i === 0 ? r.agent : fv(k, r[k])); tr.append(td);
+      ['agent', 'calls_made', 'conversations', 'texts', 'emails', 'appts_set', 'appointments', 'team_minik_leads', 'agent_sphere_leads', 'new_leads'].forEach(function (k, i) {
+        var td = el('td', k === state.metric ? 'sorted' : ''); if (k === 'team_minik_leads' || k === 'agent_sphere_leads') { var L = D.leads, o = L && L.snapshot_week_start === state.week ? L.rows.filter(function (x) { return x.agent === r.agent; })[0] : null; td.textContent = o ? fmtN(o[k]) : '–'; } else if (i === 0) td.textContent = r.agent; else td.append(link(fv(k, r[k]), fubUrl(k, r, true), 'Open in Follow Up Boss (Team Minik Realtors). Find ' + r.agent + ' in the table and click the people count.')); tr.append(td);
       });
       tb.append(tr);
     });
@@ -206,7 +231,7 @@
     var row = svg.selectAll('g').data(rs).join('g').attr('transform', function (d, i) { return 'translate(0,' + (M.t + i * rowH) + ')'; });
     row.append('text').attr('x', M.l - 8).attr('y', rowH / 2).attr('text-anchor', 'end').attr('dominant-baseline', 'middle').style('fill', 'var(--muted)').style('font-size', '12px').text(function (d) { return short(d.agent); });
     row.append('rect').attr('x', M.l).attr('y', 4).attr('height', rowH - 8).attr('rx', 3).attr('width', function (d) { return Math.max(d[m] ? 2 : 0, x(d[m] || 0)); }).style('fill', 'var(--accent)');
-    row.append('text').attr('x', function (d) { return M.l + Math.max(d[m] ? 2 : 0, x(d[m] || 0)) + 6; }).attr('y', rowH / 2).attr('dominant-baseline', 'middle').style('fill', 'var(--fg)').style('font-size', '12px').text(function (d) { return fv(m, d[m]); });
+    row.append('a').attr('href', function (d) { return fubUrl(m, d, true); }).attr('target', '_blank').attr('rel', 'noopener').attr('class', 'fub').append('text').attr('x', function (d) { return M.l + Math.max(d[m] ? 2 : 0, x(d[m] || 0)) + 6; }).attr('y', rowH / 2).attr('dominant-baseline', 'middle').style('fill', 'var(--fg)').style('font-size', '12px').text(function (d) { return fv(m, d[m]); });
     box.replaceChildren(svg.node());
     var tip = el('div', 'tip'); tip.hidden = true; box.append(tip);
     row.on('mouseenter', function (ev, d) { tip.hidden = false; tip.textContent = d.agent + ': ' + fv(m, d[m]) + ' ' + METRICS[m]; })
@@ -255,7 +280,25 @@
     var t = team();
     document.getElementById('meta').textContent = 'Source: Follow Up Boss Reporting (Team Minik Realtors, all leads, Monday to Sunday). Last pulled ' + t.pulled_on + '. ' + t.agents + ' agents in the selected week.';
   }
-  function draw() { lead(); tiles(); rows(); bars(); goals(); trend(); meta(); }
+  function bench() {
+    var b = D.benchmark, box = document.getElementById('bm'); if (!b) return; box.replaceChildren();
+    box.append(el('h2', null, 'Year-to-date vs benchmark'));
+    box.append(el('p', 'note', 'Reminder: this compares ' + b.period + ' totals (everyone) against the Real Estate Prospecting Benchmark Chart multiplied by ' + b.signed_units + ' signed units (Pre-Listing, Active, Pending and Buyer Contract Signed deals in Follow Up Boss today). It is a year-to-date view and does not change with the week selected. The method may be updated by Joel.'));
+    var g = el('div', 'tiles');
+    b.metrics.forEach(function (m) {
+      var lo = m.low * b.signed_units, hi = m.high * b.signed_units, pct = m.ytd / lo * 100;
+      var s = m.ytd < lo ? ['Low', 'low'] : m.ytd <= hi ? ['Hit', 'hit'] : ['Above', 'above'];
+      var t = el('div', 'tile'), bar = el('div', 'bar'), f = el('i'), mk = el('u');
+      f.style.width = Math.min(100, m.ytd / hi * 100) + '%'; mk.style.left = Math.min(100, lo / hi * 100) + '%';
+      bar.append(f, mk);
+      t.append(el('span', 'lab', m.label + ' (' + m.chart + ')'), el('b', 'val', fmtN(m.ytd)), bar,
+        el('span', 'st ' + s[1], s[0] + ': ' + (pct < 10 ? pct.toFixed(1) : Math.round(pct)) + '% of the low-end benchmark'),
+        el('span', 'sub', 'Benchmark ' + fmtN(lo) + ' to ' + fmtN(hi) + ' (line marks the low end)'));
+      g.append(t);
+    });
+    box.append(g);
+  }
+  function draw() { lead(); tiles(); bench(); rows(); bars(); goals(); trend(); meta(); }
 
   fetch('data.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
     D = d; compute(d);
