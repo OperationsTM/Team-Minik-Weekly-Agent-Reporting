@@ -45,8 +45,9 @@
   .note { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
   .scroll { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-  th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th, td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
+  th.two { white-space: normal; line-height: 1.2; }
   th { font-size: 12px; font-weight: 600; color: var(--muted); }
   td.sorted { font-weight: 600; }
   a.fub { color: inherit; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
@@ -102,7 +103,7 @@
       <h2>Agent scorecards</h2>
       <p class="note">One row per agent. Counts come from Follow Up Boss reports. Team Minik leads (all assigned leads except source Agent Sphere) and Agent Sphere leads are a snapshot of leads assigned today, shown on the latest week only; a new snapshot is added each Monday.</p>
       <div class="scroll"><table>
-        <thead><tr><th>Agent</th><th>Calls</th><th>Conv.</th><th>Texts</th><th>Emails</th><th>Appts set</th><th>Appts</th><th>Team Minik leads</th><th>Agent Sphere leads</th><th>New leads</th></tr></thead>
+        <thead><tr><th>Agent</th><th>Calls</th><th>Conv</th><th>Texts</th><th>Emails</th><th>Appts set</th><th>Appts</th><th class="two">Team Minik<br>leads</th><th class="two">Agent Sphere<br>leads</th><th class="two">New<br>leads</th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
     </section>

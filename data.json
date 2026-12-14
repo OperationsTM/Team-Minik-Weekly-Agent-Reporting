@@ -19,7 +19,7 @@
    "notes": 24,
    "tasks_completed": 1,
    "appts_set": 4,
-   "appointments": 2,
+   "appointments": 1,
    "pulled_on": "2026-11-26"
   },
   {
@@ -473,10 +473,10 @@
    "week_start": "2026-11-16",
    "week_end": "2026-11-22",
    "scope": "Everyone",
-   "calls_made": 714,
-   "connected": 186,
-   "conversations": 137,
-   "received": 158,
+   "calls_made": 671,
+   "connected": 183,
+   "conversations": 136,
+   "received": 156,
    "missed": 41,
    "texts": 791,
    "emails": 793,
@@ -484,7 +484,7 @@
    "notes": 278,
    "tasks_completed": 99,
    "appts_set": 17,
-   "appointments": 12,
+   "appointments": 11,
    "pulled_on": "2026-12-15"
   },
   {
