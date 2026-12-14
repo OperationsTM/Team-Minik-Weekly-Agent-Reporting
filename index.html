@@ -42,6 +42,12 @@
   .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--accent); }
   .bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--fg); }
   .st { font-weight: 600; } .st.low { color: var(--bad); } .st.hit { color: var(--ok); } .st.above { color: var(--ok); }
+  .coach { display: grid; grid-template-columns: minmax(0, 640px); gap: 12px; }
+  .pick { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); margin: 0 0 12px; width: max-content; }
+  .cc { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--panel); min-width: 0; }
+  .cc h3 { margin: 0 0 2px; font-size: 15px; } .cc .nums { font-size: 12px; color: var(--muted); margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+  .cc h4 { margin: 8px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; } .cc h4.s { color: var(--ok); } .cc h4.i { color: var(--warn); } .cc h4.n { color: var(--accent); }
+  .cc ul { margin: 0; padding-left: 18px; font-size: 13px; } .cc p { margin: 0; font-size: 13px; }
   .note { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
   .scroll { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
@@ -122,6 +128,13 @@
   <section class="card">
     <h2>Team trend by week</h2>
     <div id="trend"></div>
+  </section>
+
+  <section class="card">
+    <h2>Agent coaching</h2>
+    <p class="note">Choose an agent to see strengths and things to improve, generated from the selected week's numbers, the goals, the team median and the prior week. The coach's note is written weekly from the last few weeks of activity.</p>
+    <label class="pick">Agent <select id="coachAgent"></select></label>
+    <div class="coach" id="coach"></div>
   </section>
 
   <p class="meta" id="meta"></p>
@@ -299,7 +312,47 @@
     });
     box.append(g);
   }
-  function draw() { lead(); tiles(); bench(); rows(); bars(); goals(); trend(); meta(); }
+  function coachAuto(r, prev, med, lead) {
+    var g = D.goals, S = [], I = [], cr = r.calls_made ? r.calls_connected / r.calls_made : 0;
+    var dc = prev && prev.calls_made >= 20 ? (r.calls_made - prev.calls_made) / prev.calls_made : null;
+    if (r.conversations >= g.conversations) S.push('Hit the conversation goal (' + r.conversations + ' of ' + g.conversations + ')');
+    if (r.appts_set >= g.appts_set) S.push('Met the appointment-set goal (' + r.appts_set + ' of ' + g.appts_set + ')');
+    if (r.calls_made >= 50 && r.calls_made >= med * 1.25) S.push('High dial volume: ' + fmtN(r.calls_made) + ' calls (agent median ' + Math.round(med) + ')');
+    if (r.calls_made >= 20 && cr >= 0.2) S.push('Strong connect rate: ' + Math.round(cr * 100) + '% of calls');
+    if (dc != null && dc >= 0.25) S.push('Calls up ' + Math.round(dc * 100) + '% from the prior week');
+    if (r.appointments >= 1) S.push('Held ' + r.appointments + ' appointment' + (r.appointments > 1 ? 's' : ''));
+    if (r.tasks_completed >= 10) S.push('Strong task follow-through (' + r.tasks_completed + ' tasks completed)');
+    if (r.calls_made === 0) I.push('No outbound calls logged this week');
+    else if (r.conversations < g.conversations * 0.5) I.push('Conversations ' + r.conversations + ' of ' + g.conversations + ' goal: focus on reaching live contacts');
+    if (r.appts_set === 0 && r.conversations >= 8) I.push('Conversations are not turning into appointments (0 set): practice the appointment ask');
+    if (dc != null && dc <= -0.3) I.push('Calls down ' + Math.round(-dc * 100) + '% from the prior week');
+    if (r.calls_made > 0 && r.calls_made < 40 && (r.texts + r.emails) > 3 * r.calls_made) I.push('Activity leans on texts and emails; add more dials');
+    if (r.calls_made >= 40 && cr < 0.1) I.push('Low connect rate (' + Math.round(cr * 100) + '%): test call times and list quality');
+    if (lead && lead.team_minik_leads >= 100 && r.conversations < 10) I.push(lead.team_minik_leads + ' Team Minik leads assigned but few conversations: work the pipeline');
+    return { s: S.slice(0, 3), i: I.slice(0, 3) };
+  }
+  function coach() {
+    var box = document.getElementById('coach'); if (!box) return; box.replaceChildren();
+    var rs = ranked(), ws = teamWeek.map(function (t) { return t.week_start; }), pw = ws[ws.indexOf(state.week) - 1];
+    var med = d3.median(rs, function (r) { return r.calls_made; });
+    var notes = (D.coach_notes || {})[state.week] || {};
+    var L = D.leads && D.leads.snapshot_week_start === state.week ? D.leads.rows : [];
+    var sel = document.getElementById('coachAgent'), names = rs.map(function (r) { return r.agent; }).sort();
+    if (sel.options.length !== names.length) { sel.replaceChildren(); names.forEach(function (n) { sel.append(new Option(n, n)); }); if (state.coachAgent) sel.value = state.coachAgent; }
+    state.coachAgent = sel.value;
+    rs.filter(function (r) { return r.agent === sel.value; }).forEach(function (r) {
+      var prev = agentWeek.find(function (x) { return x.agent === r.agent && x.week_start === pw; });
+      var c = coachAuto(r, prev, med, L.find(function (x) { return x.agent === r.agent; })), card = el('div', 'cc');
+      card.append(el('h3', null, r.agent), el('div', 'nums', fmtN(r.calls_made) + ' calls · ' + r.conversations + ' conversations · ' + r.appts_set + ' appts set · ' + r.appointments + ' appts'));
+      card.append(el('h4', 's', 'Strengths'));
+      var u = el('ul'); (c.s.length ? c.s : ['No standout numbers this week']).forEach(function (t) { u.append(el('li', null, t)); }); card.append(u);
+      card.append(el('h4', 'i', 'To improve'));
+      u = el('ul'); (c.i.length ? c.i : ['No flags this week']).forEach(function (t) { u.append(el('li', null, t)); }); card.append(u);
+      if (notes[r.agent]) card.append(el('h4', 'n', 'Coach\'s note'), el('p', null, notes[r.agent]));
+      box.append(card);
+    });
+  }
+  function draw() { lead(); tiles(); bench(); rows(); bars(); goals(); trend(); coach(); meta(); }
 
   fetch('data.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
     D = d; compute(d);
@@ -307,6 +360,7 @@
     teamWeek.slice().reverse().forEach(function (t) { ws.append(new Option(label(t.week_start, t.week_end), t.week_start)); });
     state.week = teamWeek[teamWeek.length - 1].week_start; ws.value = state.week;
     ws.addEventListener('change', function () { state.week = ws.value; draw(); });
+    document.getElementById('coachAgent').addEventListener('change', function () { coach(); });
     document.getElementById('metric').addEventListener('change', function (e) { state.metric = e.target.value; draw(); });
     window.addEventListener('resize', function () { bars(); trend(); });
     draw();
